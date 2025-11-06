@@ -57,6 +57,23 @@ def user_with_order():
 
 
 @pytest.fixture(scope="function")
+def user_with_created_order(user_with_order):
+    """Фикстура создания пользователя и заказа через API"""
+    api = user_with_order["api"]
+    token = user_with_order["token"]
+    
+    # Создаём заказ через API
+    response = api.create_order_with_random_ingredients(token)
+    assert response.status_code == 200, f"Не удалось создать заказ: {response.text}"
+    
+    order_number = response.json().get("order", {}).get("number")
+    
+    user_with_order["created_order_number"] = order_number
+    
+    yield user_with_order
+
+
+@pytest.fixture(scope="function")
 def logged_in_user(driver, user_with_order):
     login_page = LoginPage(driver)
     user_data = user_with_order["user_data"]
@@ -65,6 +82,18 @@ def logged_in_user(driver, user_with_order):
     login_page.login(user_data["email"], user_data["password"])
     
     return user_with_order
+
+
+@pytest.fixture(scope="function")
+def logged_in_user_with_order(driver, user_with_created_order):
+    """Фикстура для авторизованного пользователя с созданным заказом"""
+    login_page = LoginPage(driver)
+    user_data = user_with_created_order["user_data"]
+    
+    login_page.open_login_page()
+    login_page.login(user_data["email"], user_data["password"])
+    
+    return user_with_created_order
 
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
